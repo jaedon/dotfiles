@@ -43,6 +43,7 @@ gen _git-lfs git-lfs completion zsh
 gen _mise "$MISE_BIN" completion zsh
 gen _opencode opencode --completions zsh
 gen _rclone rclone completion zsh -
+gen _rex rex completion zsh
 gen _rg rg --generate complete-zsh
 gen _rustup rustup completions zsh
 gen _starship starship completions zsh
