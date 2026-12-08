@@ -1,7 +1,6 @@
 packages:
   darwin:
     brews:
-      - "colima"
       - "container"
       - "docker"
       - "docker-buildx"
