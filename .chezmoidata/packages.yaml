@@ -32,6 +32,7 @@ packages:
       - "google-chrome"
       - "homebrew-app"
       - "keyboardcleantool"
+      - "kiri"
       - "raspberry-pi-imager"
       - "rex-app"
       - "spotify"
