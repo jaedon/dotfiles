@@ -3,17 +3,40 @@
 # Install Homebrew packages listed in .chezmoidata/packages.yaml (macOS only).
 # chezmoi re-runs this script whenever the rendered package list changes.
 set -Eeuo pipefail
-trap 'echo >&2 "brew package install failed (line ${LINENO})"' ERR
 
-if [[ ! -x /opt/homebrew/bin/brew ]]; then
+log() {
+  printf '%s\n' "$*" >&2
+}
+
+trap 'log "brew package install failed (line ${LINENO})"' ERR
+
+ensure_homebrew() {
+  if [[ -x /opt/homebrew/bin/brew ]]; then
+    return
+  fi
+
   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-fi
+}
 
-# A fresh install is not on PATH yet, so load it into this process
-eval "$(/opt/homebrew/bin/brew shellenv)"
+configure_docker_cli_plugins() {
+  mkdir -p ~/.docker
+  cat > ~/.docker/config.json <<EOF
+{
+  "cliPluginsExtraDirs": [
+    "$(brew --prefix)/lib/docker/cli-plugins"
+  ]
+}
+EOF
+}
 
-# --no-upgrade: only install missing packages; upgrade manually with "brew upgrade"
-brew bundle --no-upgrade --file=/dev/stdin <<'EOF'
+main() {
+  ensure_homebrew
+
+  # A fresh install is not on PATH yet, so load it into this process.
+  eval "$(/opt/homebrew/bin/brew shellenv)"
+
+  # --no-upgrade: install missing packages only; upgrade manually with "brew upgrade".
+  brew bundle --no-upgrade --file=/dev/stdin <<'EOF'
 {{ range .packages.darwin.brews -}}
 brew {{ . | quote }}
 {{ end -}}
@@ -23,18 +46,9 @@ cask {{ . | quote }}
 EOF
 
 {{ if has "docker" .packages.darwin.brews -}}
-# Add the Homebrew CLI plugin directory to ~/.docker/config.json.
-# Merge with jq so existing keys (auths, credsStore, ...) stay untouched.
-docker_config="$HOME/.docker/config.json"
-mkdir -p "$HOME/.docker"
-[[ -f "$docker_config" ]] || (umask 077 && echo '{}' > "$docker_config")
-
-tmp_file="$(mktemp "$docker_config.XXXXXX")"
-/usr/bin/jq --arg dir "$(brew --prefix)/lib/docker/cli-plugins" \
-  '.cliPluginsExtraDirs = (((.cliPluginsExtraDirs // []) + [$dir]) | unique)' \
-  "$docker_config" > "$tmp_file"
-# Overwrite in place so the existing file mode is preserved.
-cat "$tmp_file" > "$docker_config"
-rm -f "$tmp_file"
+  configure_docker_cli_plugins
 {{ end -}}
+}
+
+main "$@"
 {{ end -}}
